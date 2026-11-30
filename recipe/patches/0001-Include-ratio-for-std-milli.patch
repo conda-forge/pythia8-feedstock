@@ -1,0 +1,24 @@
+From: Chris Burr <christopher.burr@cern.ch>
+Subject: [PATCH] Include <ratio> for std::milli
+
+Timer::elapsed() in Basics.h uses std::milli, which is declared in
+<ratio>, but only <chrono> is included. This works where <chrono>
+happens to make <ratio> visible, but fails with libc++ when the
+standard library is used as Clang modules (e.g. ROOT's interpreter on
+macOS):
+
+  Pythia8/Basics.h:918:55: error: no member named 'milli' in namespace 'std'
+
+---
+diff --git a/include/Pythia8/PythiaStdlib.h b/include/Pythia8/PythiaStdlib.h
+index 6e8bbd3..61980f8 100644
+--- a/include/Pythia8/PythiaStdlib.h
++++ b/include/Pythia8/PythiaStdlib.h
+@@ -44,6 +44,7 @@
+ 
+ // Stdlib header files for timing.
+ #include <chrono>
++#include <ratio>
+ #include <ctime>
+ 
+ // Thread header files.

@@ -3,7 +3,7 @@ schema_version: 1
 context:
   file_version: "8318"
   version: ${{ file_version[0] + "." + file_version[1:] }}
-  build: 1
+  build: 2
 
 package:
   name: pythia8
@@ -15,6 +15,8 @@ source:
   patches:
     # Not yet fixed upstream (checked against the public master after 8.318)
     - patches/0001-Include-ratio-for-std-milli.patch
+    # Not yet fixed upstream (checked against the public master after 8.318)
+    - patches/0002-Build-the-EvtGen-interface-against-EvtGen-3.patch
 
 build:
   # Prioritize builds with a higher microarch level.

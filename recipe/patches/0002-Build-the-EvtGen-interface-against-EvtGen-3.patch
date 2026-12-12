@@ -1,0 +1,63 @@
+From: Oliver Lantwin <oliver.lantwin@cern.ch>
+Subject: [PATCH] Build the EvtGen interface against EvtGen 3
+
+Pythia8Plugins/EvtGen.h only builds against EvtGen 2. EvtGen 3 adds two
+pure virtual functions to EvtRandomEngine, setSeed() and lastSeed(),
+which EvtGenRandom doesn't implement, so EvtGenDecays::rndm has an
+abstract type. EvtDecayTable::getInstance() also returns a reference
+instead of a pointer now:
+
+  Pythia8Plugins/EvtGen.h:160:16: error: cannot declare field 'Pythia8::EvtGenDecays::rndm' to be of abstract type 'Pythia8::EvtGenRandom'
+  Pythia8Plugins/EvtGen.h:437:54: error: cannot convert 'EvtDecayTable' to 'EvtDecayTable*' in initialization
+
+Implement setSeed() (reseeding the Pythia generator) and lastSeed(),
+without override so that EvtGen 2 still builds, and take the decay
+table through overloads that accept either a pointer or a reference.
+
+---
+--- a/include/Pythia8Plugins/EvtGen.h
++++ b/include/Pythia8Plugins/EvtGen.h
+@@ -36,9 +36,24 @@
+   // Return a random number.
+   double random() {if (rndmPtr) return rndmPtr->flat(); else return -1.0;}
+ 
++  // Reseed the Pythia random number generator. EvtGen 3 declares these
++  // two as pure virtual in EvtRandomEngine; with EvtGen 2 they are
++  // ordinary members.
++  void setSeed(unsigned long int seed) {
++    seedSave = seed;
++    if (rndmPtr) rndmPtr->init(static_cast<int>(seed % 900000000));}
++
++  // Return the seed last passed to setSeed.
++  unsigned long int lastSeed() const {return seedSave;}
++
+   // The random number pointer.
+   Rndm *rndmPtr;
+ 
++private:
++
++  // The seed last passed to setSeed.
++  unsigned long int seedSave{0};
++
+ };
+ 
+ //==========================================================================
+@@ -430,11 +445,17 @@
+ // decay the particle. Additionally, the signal decay channels are
+ // turned off for the non-aliased signal particle.
+ 
++// EvtDecayTable::getInstance() returns a pointer up to EvtGen 2 and a
++// reference from EvtGen 3 on; these overloads accept either.
++
++inline EvtDecayTable* evtDecayTablePtr(EvtDecayTable* table) {return table;}
++inline EvtDecayTable* evtDecayTablePtr(EvtDecayTable& table) {return &table;}
++
+ void EvtGenDecays::updateData(bool final) {
+ 
+   // Loop over the EvtGen entries.
+   if (!pythiaPtr) return;
+-  EvtDecayTable *egTable = EvtDecayTable::getInstance();
++  EvtDecayTable *egTable = evtDecayTablePtr(EvtDecayTable::getInstance());
+   if (!egTable) return;
+   for (int iEntry = 0; iEntry < (int)EvtPDL::entries(); ++iEntry) {
+     EvtId egId = EvtPDL::getEntry(iEntry);

@@ -1,0 +1,54 @@
+From: Matthew Feickert <matthew.feickert@cern.ch>
+Subject: [PATCH] Remove a replaced LHAup object from the sub-objects
+
+Since 8.318 LHAup is a PhysicsBase, and BeamSetup::onInitInfoPtr()
+registers the Les Houches object as a sub-object, which stores a raw
+pointer to it. This happens whenever Pythia::pushInfo() runs, i.e. with
+a UserHooks object or with Vincia (PartonShowers:model = 2).
+
+A second Pythia::init() with Beams:frameType = 4 creates a new LHAupLHEF
+and the old one is deleted, but its pointer stays registered, so
+PhysicsBase::beginEvent() and endEvent() call through a dangling pointer
+on the next event (use-after-free, usually a segmentation fault). The
+same happens when a new object is passed in with setLHAupPtr().
+
+Remove the old object from the sub-objects in setLHAupPtr(), and replace
+the reader through setLHAupPtr() in BeamSetup::initFrame(), so that the
+removal lives in one place.
+
+---
+diff --git a/include/Pythia8/BeamSetup.h b/include/Pythia8/BeamSetup.h
+index 3d6449f..506c5e9 100644
+--- a/include/Pythia8/BeamSetup.h
++++ b/include/Pythia8/BeamSetup.h
+@@ -56,8 +56,11 @@ public:
+     return true;}
+ 
+   // Possibility to pass in pointer to external LHA-interfaced generator.
+-  bool setLHAupPtr( LHAupPtr lhaUpPtrIn) {lhaUpPtr = lhaUpPtrIn;
+-    useNewLHA = false; return true;}
++  bool setLHAupPtr( LHAupPtr lhaUpPtrIn) {
++    // The object being replaced can be registered as a sub-object (see
++    // onInitInfoPtr) and can be deleted when replaced, so remove it.
++    subObjects.erase(lhaUpPtr.get());
++    lhaUpPtr = lhaUpPtrIn; useNewLHA = false; return true;}
+ 
+   // For a given particle id, get a particle that represents its properties,
+   // i.e. a particle with the same PDF shape and parameters.
+diff --git a/src/BeamSetup.cc b/src/BeamSetup.cc
+index a852073..00bbafe 100644
+--- a/src/BeamSetup.cc
++++ b/src/BeamSetup.cc
+@@ -395,8 +395,10 @@ bool BeamSetup::initFrame() {
+         // Header is optional, so use nullptr to indicate no value.
+         const char* cstring2 = (lhefHeader == "void")
+           ? nullptr : lhefHeader.c_str();
+-        lhaUpPtr = make_shared<LHAupLHEF>(infoPtr, cstring1, cstring2,
+-          readHeaders, setScales);
++        // Replace via setLHAupPtr, which removes the old reader from the
++        // sub-objects, then mark the new reader as owned here.
++        setLHAupPtr(make_shared<LHAupLHEF>(infoPtr, cstring1, cstring2,
++          readHeaders, setScales));
+         useNewLHA = true;
+       }
+ 

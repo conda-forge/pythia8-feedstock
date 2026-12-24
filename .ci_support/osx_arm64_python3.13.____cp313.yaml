@@ -17,7 +17,7 @@ cxx_compiler:
 cxx_compiler_version:
 - '22'
 fastjet_cxx:
-- '3.5'
+- '3.6'
 hepmc2:
 - '2.06'
 hepmc3:

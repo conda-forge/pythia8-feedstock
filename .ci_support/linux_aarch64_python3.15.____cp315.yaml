@@ -19,7 +19,7 @@ cxx_compiler_version:
 docker_image:
 - quay.io/condaforge/linux-anvil-aarch64:alma10
 fastjet_cxx:
-- '3.5'
+- '3.6'
 hepmc2:
 - '2.06'
 hepmc3:
